@@ -20,9 +20,16 @@ services:
       - 9100:9100
     expose:
       - 9100
-    # TODO: Configure the container carefully to accurately monitor host level metrics.
-    # This may involve setting up appropriate permissions and volume mounts to access host metrics.
+    # Host-level metrics: bind-mount host /proc, /sys, and / into the container.
     # See: https://github.com/prometheus/node_exporter?tab=readme-ov-file#docker
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/host'
 
   
   grafana:

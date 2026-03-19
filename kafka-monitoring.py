@@ -1,8 +1,10 @@
 from kafka import KafkaConsumer
 from prometheus_client import Counter, Histogram, start_http_server
+import re
 
-# TODO: Update the Kafka topic to the movie log of your team
-# topic = 'movielogN'
+# TODO: Update the Kafka topic to the movie log of your team.
+# Replace `movielogN` with your team's topic name from Canvas.
+topic = 'movielog27'
 
 start_http_server(8765)
 
@@ -13,9 +15,15 @@ start_http_server(8765)
 #     'request_count', 'Recommendation Request Count',
 #     ['http_status']
 # )
+REQUEST_COUNT = Counter(
+    'request_count',
+    'Recommendation Request Count',
+    ['http_status'],
+)
 
 REQUEST_LATENCY = Histogram(
-    'request_latency_seconds', 'Request latency (seconds)',
+    'request_latency_seconds',
+    'Request latency (seconds)',
     buckets=(0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10)
 )
 
@@ -38,7 +46,24 @@ def main():
             # print(values) - You can print values and see how to get the status
             # status = Eg. 200,400 etc
             # REQUEST_COUNT.?(status).inc()
+            
+            # Extract HTTP status code from the event.
+            # We try to find an explicit 3-digit HTTP status in the comma-separated tokens.
+            status = None
+            for token in values:
+                t = token.strip()
+                if re.fullmatch(r'\d{3}', t):
+                    status = t
+                    break
+                if 'status' in t.lower():
+                    m = re.search(r'(\d{3})', t)
+                    if m:
+                        status = m.group(1)
+                        break
 
+            if status is not None:
+                REQUEST_COUNT.labels(http_status=status).inc()
+            
             # Updating request latency histogram
             time_taken = float(values[-1].strip().split(" ")[0])
             REQUEST_LATENCY.observe(time_taken / 1000)
